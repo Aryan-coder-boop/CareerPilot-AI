@@ -91,23 +91,15 @@ CareerPilot-AI/
 - **Node.js** (v20+ or v24) and **npm**
 - **Docker** and **Docker Compose** (for PostgreSQL with `pgvector`)
 
-### 4.2 Start the Database (Docker Compose)
-In the project root, run:
-```bash
-docker compose up -d
-```
-This spins up a container running PostgreSQL 16 with the native `pgvector` extension enabled, exposed on port `5432`.
+### 4.2 Configure environment variables
+For a new checkout, copy `.env.example` to `.env` in the project root. Keep any existing `.env` file.
 
-### 4.3 Configure Environment Variables
-Copy `.env.example` to `.env`:
-```bash
-cp .env.example .env
-```
-Default connection parameters:
-- **Host**: `localhost:5432`
-- **Database**: `careerpilot_db`
-- **User**: `careerpilot`
-- **Password**: `secret_password`
+- Set `POSTGRES_PASSWORD` and `SPRING_DATASOURCE_PASSWORD` to the same private value. For an existing volume, use its current password.
+- Set `JWT_SECRET` to a fresh Base64-encoded random value of at least 32 bytes.
+- Set `GEMINI_API_KEY` locally for live AI requests.
+
+### 4.3 Start the database
+Run `docker compose up -d` from the project root. PostgreSQL 16 with pgvector listens on `localhost:5433` by default.
 
 ### 4.4 Run the Backend Service
 Navigate to `careerpilot-backend` and launch using the bundled Maven wrapper:

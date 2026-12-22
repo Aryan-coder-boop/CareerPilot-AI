@@ -56,3 +56,17 @@ postgres_data/
 .env.*
 !.env.example
 .vercel/
+
+# Local credentials and keystores
+*.p12
+*.pfx
+*.jks
+*.keystore
+*.pkcs12
+credentials.json
+service-account*.json
+secrets.json
+secrets.yml
+secrets.yaml
+.envrc
+.npmrc

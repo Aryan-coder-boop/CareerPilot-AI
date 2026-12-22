@@ -20,7 +20,7 @@ spring:
 
 careerpilot:
   jwt:
-    secret: 404E635266556A586E3272357538782F413F4428472B4B6250645367566B5970
+    secret: ${random.value}${random.value}
     expiration-ms: 900000
     refresh-expiration-ms: 604800000
 

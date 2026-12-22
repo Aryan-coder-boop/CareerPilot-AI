@@ -1041,7 +1041,7 @@ services:
     environment:
       POSTGRES_DB: careerpilot_db
       POSTGRES_USER: careerpilot
-      POSTGRES_PASSWORD: secret_password
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
     ports:
       - "5432:5432"
     volumes:

@@ -30,7 +30,7 @@ public class JwtTokenProvider {
     private final long refreshExpirationMs;
 
     public JwtTokenProvider(
-            @Value("${careerpilot.jwt.secret:404E635266556A586E3272357538782F413F4428472B4B6250645367566B5970}") String secret,
+            @Value("${careerpilot.jwt.secret}") String secret,
             @Value("${careerpilot.jwt.expiration-ms:900000}") long jwtExpirationMs,
             @Value("${careerpilot.jwt.refresh-expiration-ms:604800000}") long refreshExpirationMs) {
         this.key = Keys.hmacShaKeyFor(Decoders.BASE64.decode(secret));
