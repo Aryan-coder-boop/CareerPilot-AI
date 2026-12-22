@@ -7,7 +7,7 @@ const apiClient = axios.create({
   headers: {
     'Content-Type': 'application/json',
   },
-  timeout: 30000,
+  timeout: import.meta.env.PROD ? 150000 : 30000,
 });
 
 // Queue for requests while token is refreshing
@@ -107,4 +107,3 @@ apiClient.interceptors.response.use(
 );
 
 export default apiClient;
-

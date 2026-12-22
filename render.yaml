@@ -1,39 +1,27 @@
-databases:
-  - name: careerpilot-db
-    plan: basic-256mb
-    postgresMajorVersion: "16"
-    ipAllowList: []
-
 services:
   - type: web
     name: careerpilot-api
     runtime: docker
-    plan: starter
+    plan: free
     rootDir: careerpilot-backend
     dockerfilePath: ./Dockerfile
     dockerContext: .
     healthCheckPath: /actuator/health
-    disk:
-      name: resumes
-      mountPath: /data
-      sizeGB: 1
     envVars:
       - key: DB_HOST
-        fromDatabase: { name: careerpilot-db, property: host }
+        sync: false
       - key: DB_PORT
-        fromDatabase: { name: careerpilot-db, property: port }
+        sync: false
       - key: DB_NAME
-        fromDatabase: { name: careerpilot-db, property: database }
+        sync: false
       - key: SPRING_DATASOURCE_USERNAME
-        fromDatabase: { name: careerpilot-db, property: user }
+        sync: false
       - key: SPRING_DATASOURCE_PASSWORD
-        fromDatabase: { name: careerpilot-db, property: password }
+        sync: false
       - key: JWT_SECRET
         generateValue: true
       - key: FRONTEND_ORIGIN
         sync: false
-      - key: UPLOAD_DIR
-        value: /data/resumes
       - key: GEMINI_API_KEY
         sync: false
       - key: GEMINI_CHAT_MODEL

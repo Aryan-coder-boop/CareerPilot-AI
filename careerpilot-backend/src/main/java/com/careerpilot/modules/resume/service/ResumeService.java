@@ -86,7 +86,7 @@ public class ResumeService {
         // 3. Extract Text via Apache PDFBox
         String extractedText = pdfTextExtractorService.extractText(file);
 
-        // 4. Save file to isolated local disk storage
+        // 4. Store the validated PDF using the active storage provider
         UUID resumeId = UUID.randomUUID();
         String storedFilePath = fileStorageService.storeFile(file, resumeId);
 
@@ -190,4 +190,3 @@ public class ResumeService {
         resumeRepository.delete(resume);
     }
 }
-

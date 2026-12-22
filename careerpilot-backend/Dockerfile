@@ -6,7 +6,7 @@ RUN mvn -B -ntp package
 
 FROM eclipse-temurin:17-jre-jammy
 WORKDIR /app
-RUN useradd --system --uid 10001 careerpilot && mkdir /data && chown careerpilot /data
+RUN useradd --system --uid 10001 careerpilot
 COPY --from=build /build/target/*.jar /app/app.jar
 USER careerpilot
 ENV SPRING_PROFILES_ACTIVE=prod
