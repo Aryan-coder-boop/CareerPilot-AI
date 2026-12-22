@@ -9,6 +9,7 @@ export const resumeService = {
       headers: {
         'Content-Type': 'multipart/form-data',
       },
+      timeout: 90000,
       onUploadProgress: (progressEvent) => {
         if (onProgress && progressEvent.total) {
           const percent = Math.round((progressEvent.loaded * 100) / progressEvent.total);
@@ -35,4 +36,3 @@ export const resumeService = {
     return response.data;
   },
 };
-

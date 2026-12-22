@@ -26,7 +26,7 @@ import java.util.regex.Pattern;
 public class GeminiInterviewService {
 
     private static final Logger logger = LoggerFactory.getLogger(GeminiInterviewService.class);
-    private static final String GEMINI_API_URL_TEMPLATE = "https://generativelanguage.googleapis.com/v1beta/models/%s:generateContent?key=%s";
+    private static final String GEMINI_API_URL_TEMPLATE = "https://generativelanguage.googleapis.com/v1beta/models/%s:generateContent";
 
     private final String apiKey;
     private final String model;
@@ -268,11 +268,12 @@ public class GeminiInterviewService {
                 )
         );
 
-        String url = String.format(GEMINI_API_URL_TEMPLATE, this.model, this.apiKey);
+        String url = String.format(GEMINI_API_URL_TEMPLATE, this.model);
 
         try {
             return restClient.post()
                     .uri(url)
+                    .header("x-goog-api-key", this.apiKey)
                     .contentType(MediaType.APPLICATION_JSON)
                     .body(payload)
                     .retrieve()

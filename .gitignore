@@ -53,3 +53,6 @@ uploads/
 # Docker & Database Volumes
 postgres_data/
 
+.env.*
+!.env.example
+.vercel/

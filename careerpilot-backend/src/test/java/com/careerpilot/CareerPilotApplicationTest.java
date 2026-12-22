@@ -1,43 +1,43 @@
 package com.careerpilot;
 
-import org.junit.jupiter.api.Test;
-
+import java.io.IOException;
+import java.nio.file.Files;
 import java.nio.file.Path;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 import static org.junit.jupiter.api.Assertions.*;
 
 class CareerPilotApplicationTest {
+    @TempDir Path root;
+    private static final String PROPERTY = "careerpilot.test.fixture";
 
     @Test
-    void testFindDotEnvPathResolvesRootEnv() {
-        Path path = CareerPilotApplication.findDotEnvPath();
-        assertNotNull(path, ".env file should be resolved from root or current directory");
-        assertTrue(path.toFile().exists(), ".env file must exist on disk");
-        assertTrue(path.getFileName().toString().endsWith(".env"), "Resolved file must be .env");
+    void resolvesParentEnv() throws IOException {
+        Path file = Files.createFile(root.resolve(".env"));
+        assertEquals(file, CareerPilotApplication.findDotEnvPath(root.resolve("backend")));
     }
 
     @Test
-    void testLoadDotEnvPopulatesSystemProperties() {
-        CareerPilotApplication.loadDotEnv();
-
-        String geminiKey = System.getProperty("GEMINI_API_KEY");
-        assertNotNull(geminiKey, "GEMINI_API_KEY should be loaded into System properties");
-        assertFalse(geminiKey.isBlank(), "GEMINI_API_KEY should not be blank");
-
-        String chatModel = System.getProperty("GEMINI_CHAT_MODEL");
-        assertNotNull(chatModel, "GEMINI_CHAT_MODEL should be loaded into System properties");
-        assertEquals("gemini-3.8-flash", chatModel);
+    void loadsFixture() throws IOException {
+        checkProperty(null, "gemini-3.5-flash-lite");
     }
 
     @Test
-    void testPrecedenceDoesNotOverwriteExistingProperties() {
-        System.setProperty("TEST_PREEXISTING_KEY", "original_value");
+    void preservesExistingProperty() throws IOException {
+        checkProperty("existing", "existing");
+    }
+
+    private void checkProperty(String initial, String expected) throws IOException {
+        Path file = Files.writeString(root.resolve(".env"), PROPERTY + "=gemini-3.5-flash-lite");
+        String previous = System.clearProperty(PROPERTY);
         try {
-            CareerPilotApplication.loadDotEnv();
-            assertEquals("original_value", System.getProperty("TEST_PREEXISTING_KEY"));
+            if (initial != null) System.setProperty(PROPERTY, initial);
+            CareerPilotApplication.loadDotEnv(file);
+            assertEquals(expected, System.getProperty(PROPERTY));
         } finally {
-            System.clearProperty("TEST_PREEXISTING_KEY");
+            if (previous == null) System.clearProperty(PROPERTY);
+            else System.setProperty(PROPERTY, previous);
         }
     }
 }
-

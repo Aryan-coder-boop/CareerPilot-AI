@@ -14,7 +14,9 @@ import java.nio.file.Paths;
 public class CareerPilotApplication {
 
     public static void main(String[] args) {
-        loadDotEnv();
+        if (!"prod".equals(System.getenv("SPRING_PROFILES_ACTIVE"))) {
+            loadDotEnv();
+        }
         SpringApplication.run(CareerPilotApplication.class, args);
     }
 
@@ -27,7 +29,10 @@ public class CareerPilotApplication {
      * - Never logs or exposes secret values.
      */
     static void loadDotEnv() {
-        Path envPath = findDotEnvPath();
+        loadDotEnv(findDotEnvPath(Paths.get("").toAbsolutePath()));
+    }
+
+    static void loadDotEnv(Path envPath) {
         if (envPath == null) {
             return;
         }
@@ -67,34 +72,11 @@ public class CareerPilotApplication {
         }
     }
 
-    static Path findDotEnvPath() {
-        Path current = Paths.get("").toAbsolutePath();
-
-        // 1. Check current working directory
+    static Path findDotEnvPath(Path current) {
         Path direct = current.resolve(".env");
-        if (Files.isRegularFile(direct)) {
-            return direct;
-        }
-
-        // 2. Check parent directory (when executing from careerpilot-backend directory)
+        if (Files.isRegularFile(direct)) return direct;
         Path parent = current.getParent();
-        if (parent != null) {
-            Path fromParent = parent.resolve(".env");
-            if (Files.isRegularFile(fromParent)) {
-                return fromParent;
-            }
-        }
-
-        // 3. Fallback relative paths
-        Path relCurrent = Paths.get(".env");
-        if (Files.isRegularFile(relCurrent)) {
-            return relCurrent;
-        }
-        Path relParent = Paths.get("..", ".env");
-        if (Files.isRegularFile(relParent)) {
-            return relParent;
-        }
-
-        return null;
+        return parent != null && Files.isRegularFile(parent.resolve(".env"))
+                ? parent.resolve(".env") : null;
     }
 }
