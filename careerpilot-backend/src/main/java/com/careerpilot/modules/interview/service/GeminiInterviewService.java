@@ -38,11 +38,11 @@ public class GeminiInterviewService {
 
     public GeminiInterviewService(
             @Value("${careerpilot.ai.gemini.api-key:}") String apiKey,
-            @Value("${careerpilot.ai.gemini.chat-model:gemini-3.8-flash}") String model,
+            @Value("${careerpilot.ai.gemini.chat-model:gemini-3.5-flash-lite}") String model,
             @Value("${careerpilot.ai.gemini.timeout-seconds:45}") int timeoutSeconds,
             ObjectMapper objectMapper) {
         this.apiKey = apiKey != null ? apiKey.trim() : "";
-        this.model = StringUtils.hasText(model) ? model.trim() : "gemini-3.8-flash";
+        this.model = StringUtils.hasText(model) ? model.trim() : "gemini-3.5-flash-lite";
         this.timeoutSeconds = timeoutSeconds > 0 ? timeoutSeconds : 45;
         this.objectMapper = objectMapper;
 

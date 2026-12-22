@@ -25,7 +25,7 @@ class GeminiJobMatchServiceTest {
     void setUp() {
         objectMapper = new ObjectMapper();
         // Construct with empty API key to test deterministic heuristic matching
-        geminiJobMatchService = new GeminiJobMatchService("", "gemini-3.8-flash", 10, objectMapper);
+        geminiJobMatchService = new GeminiJobMatchService("", "gemini-3.5-flash-lite", 10, objectMapper);
     }
 
     @Test

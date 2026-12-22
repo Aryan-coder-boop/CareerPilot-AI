@@ -19,7 +19,7 @@ class GeminiInterviewServiceTest {
     void setUp() {
         ObjectMapper objectMapper = new ObjectMapper();
         // Empty API key triggers offline heuristic generation
-        geminiInterviewService = new GeminiInterviewService("", "gemini-3.8-flash", 10, objectMapper);
+        geminiInterviewService = new GeminiInterviewService("", "gemini-3.5-flash-lite", 10, objectMapper);
     }
 
     @Test

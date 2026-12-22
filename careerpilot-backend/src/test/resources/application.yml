@@ -35,7 +35,7 @@ careerpilot:
   ai:
     gemini:
       api-key: ""
-      chat-model: gemini-3.8-flash
+      chat-model: gemini-3.5-flash-lite
       evaluator-model: gemini-3.1-pro-preview
       embedding-model: text-embedding-004
       embedding-dimension: 768

@@ -18,7 +18,7 @@ class GeminiRoadmapServiceTest {
     void setUp() {
         ObjectMapper objectMapper = new ObjectMapper();
         // Empty API key triggers offline heuristic roadmap generation
-        geminiRoadmapService = new GeminiRoadmapService("", "gemini-3.8-flash", 10, objectMapper);
+        geminiRoadmapService = new GeminiRoadmapService("", "gemini-3.5-flash-lite", 10, objectMapper);
     }
 
     @Test

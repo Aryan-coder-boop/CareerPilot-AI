@@ -16,7 +16,7 @@ class GeminiResumeAnalyzerServiceTest {
     @BeforeEach
     void setUp() {
         // Initialize with empty API key to test offline heuristic analyzer
-        analyzerService = new GeminiResumeAnalyzerService("", "gemini-3.8-flash", 10, new ObjectMapper());
+        analyzerService = new GeminiResumeAnalyzerService("", "gemini-3.5-flash-lite", 10, new ObjectMapper());
     }
 
     @Test
