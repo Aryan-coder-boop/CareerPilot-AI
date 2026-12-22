@@ -86,12 +86,12 @@ public class ResumeService {
         // 3. Extract Text via Apache PDFBox
         String extractedText = pdfTextExtractorService.extractText(file);
 
-        // 4. Store the validated PDF using the active storage provider
+        // 4. Analyze via Gemini AI (or heuristic fallback)
+        ParsedResumeAnalysisDto analysisDto = geminiResumeAnalyzerService.analyzeResume(extractedText);
+
+        // 5. Store the validated PDF using the active storage provider
         UUID resumeId = UUID.randomUUID();
         String storedFilePath = fileStorageService.storeFile(file, resumeId);
-
-        // 5. Analyze via Gemini AI (or heuristic fallback)
-        ParsedResumeAnalysisDto analysisDto = geminiResumeAnalyzerService.analyzeResume(extractedText);
 
         // 6. Persist Resume entity
         Resume resume = new Resume(user, file.getOriginalFilename(), storedFilePath);

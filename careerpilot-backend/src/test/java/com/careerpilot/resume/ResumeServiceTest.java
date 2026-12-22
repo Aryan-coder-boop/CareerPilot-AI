@@ -1,5 +1,7 @@
 package com.careerpilot.resume;
 
+import com.careerpilot.common.exception.AnalysisException;
+import org.springframework.http.HttpStatus;
 import com.careerpilot.common.exception.BadRequestException;
 import com.careerpilot.common.exception.ResourceNotFoundException;
 import com.careerpilot.modules.auth.entity.Role;
@@ -94,6 +96,20 @@ class ResumeServiceTest {
 
         assertThrows(BadRequestException.class, () -> resumeService.uploadAndAnalyzeResume(file, userId));
         verify(fileStorageService, never()).storeFile(any(), any());
+    }
+
+    @Test
+    void failedAnalysisStoresNeitherPdfNorReport() {
+        MockMultipartFile file = new MockMultipartFile("file", "cv.pdf", "application/pdf",
+                "%PDF-1.4".getBytes(java.nio.charset.StandardCharsets.US_ASCII));
+        when(userRepository.findById(userId)).thenReturn(Optional.of(sampleUser));
+        when(pdfTextExtractorService.extractText(file)).thenReturn("Sample text");
+        when(geminiResumeAnalyzerService.analyzeResume("Sample text"))
+                .thenThrow(new AnalysisException(HttpStatus.SERVICE_UNAVAILABLE, "Temporarily busy"));
+
+        assertThrows(AnalysisException.class, () -> resumeService.uploadAndAnalyzeResume(file, userId));
+        verify(fileStorageService, never()).storeFile(any(), any());
+        verify(resumeRepository, never()).save(any(Resume.class));
     }
 
     @Test

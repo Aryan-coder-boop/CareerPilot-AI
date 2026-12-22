@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useAuth } from '../../../context/AuthContext';
 import { resumeService } from '../../../services/resumeService';
 import { jobMatchService } from '../../../services/jobMatchService';
@@ -37,6 +37,7 @@ export const DashboardPage = () => {
 
   // 1. Resume states
   const [resumes, setResumes] = useState([]);
+  const reportVersion = useRef(0);
   const [activeResume, setActiveResume] = useState(null);
   const [loadingHistory, setLoadingHistory] = useState(true);
   const [loadingDetail, setLoadingDetail] = useState(false);
@@ -65,7 +66,7 @@ export const DashboardPage = () => {
       const res = await resumeService.getResumes();
       if (res.success && res.data) {
         setResumes(res.data);
-        if (res.data.length > 0 && !activeResume) {
+        if (res.data.length > 0 && reportVersion.current === 0) {
           loadResumeDetail(res.data[0].id);
         }
       }
@@ -124,16 +125,17 @@ export const DashboardPage = () => {
   }, []);
 
   const loadResumeDetail = async (resumeId) => {
+    const version = ++reportVersion.current;
     try {
       setLoadingDetail(true);
       const res = await resumeService.getResumeDetail(resumeId);
       if (res.success && res.data) {
-        setActiveResume(res.data);
+        if (version === reportVersion.current) setActiveResume(res.data);
       }
     } catch (err) {
       console.error('Failed to load resume detail', err);
     } finally {
-      setLoadingDetail(false);
+      if (version === reportVersion.current) setLoadingDetail(false);
     }
   };
 
@@ -360,7 +362,17 @@ export const DashboardPage = () => {
         <div className="space-y-8 animate-fadeIn">
           <div>
             <h2 className="text-lg font-bold text-white mb-3">Upload & Analyze Resume</h2>
-            <ResumeUploader onUploadSuccess={(data) => { setActiveResume(data); fetchResumeHistory(); }} />
+            <ResumeUploader
+              onUploadStart={() => {
+                setActiveResume(null);
+                setLoadingDetail(false);
+                return ++reportVersion.current;
+              }}
+              onUploadSuccess={(data, version) => {
+                if (version === reportVersion.current) setActiveResume(data);
+                fetchResumeHistory();
+              }}
+            />
           </div>
 
           {loadingDetail && (

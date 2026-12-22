@@ -8,7 +8,10 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.http.HttpStatusCode;
+import org.springframework.http.HttpStatus;
+import com.careerpilot.common.exception.AnalysisException;
+import java.time.ZonedDateTime;
+import java.time.format.DateTimeFormatter;
 import org.springframework.http.MediaType;
 import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.stereotype.Service;
@@ -64,17 +67,6 @@ public class GeminiResumeAnalyzerService {
             return generateHeuristicAnalysis(rawResumeText);
         }
 
-        try {
-            return callGeminiApi(rawResumeText);
-        } catch (BadRequestException e) {
-            throw e;
-        } catch (Exception e) {
-            logger.warn("Live Gemini API call failed: {}. Falling back to heuristic analysis.", e.getMessage());
-            return generateHeuristicAnalysis(rawResumeText);
-        }
-    }
-
-    private ParsedResumeAnalysisDto callGeminiApi(String rawResumeText) {
         String prompt = buildPrompt(rawResumeText);
 
         Map<String, Object> requestPayload = Map.of(
@@ -91,33 +83,77 @@ public class GeminiResumeAnalyzerService {
 
         String url = String.format(GEMINI_API_URL_TEMPLATE, this.model);
 
+        // Leave room for a Render cold start inside the 180s client timeout.
+        long deadline = System.nanoTime() + Duration.ofSeconds(115).toNanos();
+        for (int attempt = 1; ; attempt++) {
+            int status;
+            long delay = 1000L << (attempt - 1);
+            boolean retryable;
+            try {
+                String response = restClient.post().uri(url)
+                        .header("x-goog-api-key", apiKey)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .body(requestPayload).retrieve().body(String.class);
+                return parseGeminiResponse(response);
+            } catch (RestClientResponseException e) {
+                status = e.getStatusCode().value();
+                retryable = switch (status) {
+                    case 408, 429, 500, 502, 503, 504 -> true;
+                    default -> false;
+                };
+                if (e.getResponseHeaders() != null) {
+                    delay = Math.max(delay, retryAfterMillis(e.getResponseHeaders().getFirst("Retry-After")));
+                }
+                if (status == 429) {
+                    String reason = e.getResponseBodyAsString().toLowerCase(Locale.ROOT);
+                    if (reason.contains("perday") || reason.contains("per day") || reason.contains("limit: 0")) {
+                        retryable = false;
+                    }
+                }
+                logger.warn("Gemini resume upstream HTTP {} attempt {}", status, attempt);
+            } catch (ResourceAccessException e) {
+                boolean timeout = e.getMostSpecificCause() instanceof java.net.SocketTimeoutException;
+                status = timeout ? 504 : 503;
+                retryable = true;
+                logger.warn("Gemini resume {} attempt {}", timeout ? "timeout" : "connection failure", attempt);
+            }
+            long remaining = Duration.ofNanos(deadline - System.nanoTime()).toMillis();
+            if (!retryable || attempt >= 3 || delay > 10000 || remaining < delay + (10L + timeoutSeconds) * 1000) {
+                throw switch (status) {
+                    case 429 -> new AnalysisException(HttpStatus.TOO_MANY_REQUESTS,
+                            "AI analysis quota or rate limit reached. Please try again later.");
+                    case 408, 504 -> new AnalysisException(HttpStatus.GATEWAY_TIMEOUT,
+                            "AI analysis timed out. Please try again later.");
+                    case 500, 502, 503 -> new AnalysisException(HttpStatus.SERVICE_UNAVAILABLE,
+                            "AI analysis is temporarily unavailable. Please try again later.");
+                    default -> new AnalysisException(HttpStatus.BAD_GATEWAY,
+                            "The AI provider rejected the analysis request. Please contact support.");
+                };
+            }
+            try {
+                pause(delay);
+            } catch (InterruptedException interrupted) {
+                Thread.currentThread().interrupt();
+                throw new AnalysisException(HttpStatus.SERVICE_UNAVAILABLE, "Analysis interrupted. Please retry.");
+            }
+        }
+    }
+
+    protected void pause(long millis) throws InterruptedException {
+        Thread.sleep(millis);
+    }
+
+    private long retryAfterMillis(String header) {
+        if (header == null) return 0;
         try {
-            String rawResponse = restClient.post()
-                    .uri(url)
-                    .header("x-goog-api-key", this.apiKey)
-                    .contentType(MediaType.APPLICATION_JSON)
-                    .body(requestPayload)
-                    .retrieve()
-                    .onStatus(HttpStatusCode::is4xxClientError, (req, resp) -> {
-                        int statusCode = resp.getStatusCode().value();
-                        if (statusCode == 429) {
-                            throw new BadRequestException("Gemini API rate limit or quota exceeded. Please wait a moment and try again.");
-                        }
-                        throw new BadRequestException("Gemini API returned client error: " + resp.getStatusText());
-                    })
-                    .onStatus(HttpStatusCode::is5xxServerError, (req, resp) -> {
-                        throw new BadRequestException("Gemini API service temporarily unavailable. Please retry shortly.");
-                    })
-                    .body(String.class);
-
-            return parseGeminiResponse(rawResponse, rawResumeText);
-
-        } catch (ResourceAccessException e) {
-            logger.error("Gemini API timeout or network connectivity issue", e);
-            throw new BadRequestException("AI analysis timed out while processing resume. Please retry.");
-        } catch (RestClientResponseException e) {
-            logger.error("Gemini API returned error: {} - {}", e.getStatusCode(), e.getResponseBodyAsString());
-            throw new BadRequestException("Gemini API request failed: " + e.getMessage());
+            return Duration.ofSeconds(Long.parseLong(header.trim())).toMillis();
+        } catch (NumberFormatException | ArithmeticException ignored) {
+            try {
+                return Duration.between(ZonedDateTime.now(),
+                        ZonedDateTime.parse(header, DateTimeFormatter.RFC_1123_DATE_TIME)).toMillis();
+            } catch (java.time.DateTimeException | ArithmeticException invalid) {
+                return 0;
+            }
         }
     }
 
@@ -202,14 +238,14 @@ public class GeminiResumeAnalyzerService {
                 """.formatted(rawResumeText);
     }
 
-    private ParsedResumeAnalysisDto parseGeminiResponse(String rawResponse, String rawResumeText) {
+    private ParsedResumeAnalysisDto parseGeminiResponse(String rawResponse) {
         try {
+            if (!StringUtils.hasText(rawResponse)) throw invalidResponse();
             JsonNode rootNode = objectMapper.readTree(rawResponse);
             JsonNode textNode = rootNode.at("/candidates/0/content/parts/0/text");
 
             if (textNode.isMissingNode() || !StringUtils.hasText(textNode.asText())) {
-                logger.warn("Empty candidate content received from Gemini API. Falling back to heuristic.");
-                return generateHeuristicAnalysis(rawResumeText);
+                throw invalidResponse();
             }
 
             String content = textNode.asText().trim();
@@ -225,12 +261,22 @@ public class GeminiResumeAnalyzerService {
             }
             content = content.trim();
 
-            return objectMapper.readValue(content, ParsedResumeAnalysisDto.class);
-
+            JsonNode report = objectMapper.readTree(content);
+            if (report == null || !report.path("qualityScore").isIntegralNumber()
+                    || !report.path("scoreBreakdown").isObject()
+                    || report.path("qualityScore").asDouble() < 0 || report.path("qualityScore").asDouble() > 100) {
+                throw invalidResponse();
+            }
+            return objectMapper.treeToValue(report, ParsedResumeAnalysisDto.class);
         } catch (JsonProcessingException e) {
-            logger.error("Failed to parse Gemini JSON response into ParsedResumeAnalysisDto", e);
-            return generateHeuristicAnalysis(rawResumeText);
+            throw invalidResponse();
         }
+    }
+
+    private AnalysisException invalidResponse() {
+        logger.warn("Gemini resume returned an invalid or incomplete report");
+        return new AnalysisException(HttpStatus.BAD_GATEWAY,
+                "AI returned an incomplete report. No report was saved. Please retry.");
     }
 
     /**

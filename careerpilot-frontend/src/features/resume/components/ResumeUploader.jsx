@@ -3,7 +3,7 @@ import { resumeService } from '../../../services/resumeService';
 import { Alert } from '../../../components/ui/Alert';
 import { Spinner } from '../../../components/ui/Spinner';
 
-export const ResumeUploader = ({ onUploadSuccess }) => {
+export const ResumeUploader = ({ onUploadStart, onUploadSuccess }) => {
   const [dragActive, setDragActive] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [progress, setProgress] = useState(0);
@@ -49,8 +49,10 @@ export const ResumeUploader = ({ onUploadSuccess }) => {
   };
 
   const processFile = async (file) => {
+    const version = onUploadStart();
     const validationError = validateFile(file);
     if (validationError) {
+      if (fileInputRef.current) fileInputRef.current.value = '';
       setError({ message: validationError });
       return;
     }
@@ -68,21 +70,19 @@ export const ResumeUploader = ({ onUploadSuccess }) => {
         }
       });
 
-      setProgress(100);
-      setStatusText('Analysis complete!');
-      if (result.success && result.data) {
-        onUploadSuccess(result.data);
+      if (!result?.success || !result.data?.analysis) {
+        setError({ message: 'Analysis failed. No new report is available.' });
+        return;
       }
+      onUploadSuccess(result.data, version);
     } catch (err) {
       const responseData = err.response?.data;
-      if (responseData) {
-        setError({
-          message: responseData.message || 'Upload failed',
-          details: responseData.data?.details || [],
-        });
-      } else {
-        setError({ message: err.message || 'Network error occurred during resume analysis.' });
-      }
+      setError({
+        message: responseData?.message || (err.code === 'ECONNABORTED'
+          ? 'Analysis timed out. Check your history before retrying.'
+          : 'Unable to complete the upload. Please try again later.'),
+        details: responseData?.data?.details || [],
+      });
     } finally {
       setUploading(false);
       setProgress(0);
